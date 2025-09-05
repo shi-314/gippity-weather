@@ -2,6 +2,7 @@ package imagegen
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -45,11 +46,10 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 	log.Printf("Generated prompt for image generation (length: %d chars):\n%s", len(prompt), prompt)
 
 	resp, err := ig.client.CreateImage(context.Background(), openai.ImageRequest{
-		Prompt:         prompt,
-		Model:          openai.CreateImageModelDallE3,
-		N:              1,
-		Size:           openai.CreateImageSize1024x1024,
-		ResponseFormat: openai.CreateImageResponseFormatURL,
+		Prompt: prompt,
+		Model:  openai.CreateImageModelGptImage1,
+		N:      1,
+		Size:   openai.CreateImageSize1024x1024,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create image: %w", err)
@@ -59,8 +59,14 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 		return nil, fmt.Errorf("no image data returned from OpenAI")
 	}
 
-	imageURL := resp.Data[0].URL
-	return ig.downloadImage(imageURL)
+	// gpt-image-1 returns base64 data, not URLs
+	imageData := resp.Data[0]
+	if imageData.B64JSON != "" {
+		log.Printf("Decoding base64 image data")
+		return base64.StdEncoding.DecodeString(imageData.B64JSON)
+	} else {
+		return nil, fmt.Errorf("no base64 image data found in response")
+	}
 }
 
 func (ig *ImageGenerator) downloadImage(url string) ([]byte, error) {
