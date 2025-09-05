@@ -48,12 +48,19 @@ func main() {
 		Short: "AI Weather Image Server",
 		Long:  "A Go-based webserver that receives location and returns GPT generated images showing weather throughout the day",
 		Run: func(cmd *cobra.Command, args []string) {
-			// Generate weather image during startup
-			log.Printf("Generating weather image for %s, %s during startup...", city, countryCode)
-			if err := generateWeatherImage(city, countryCode); err != nil {
-				log.Fatalf("Failed to generate weather image: %v", err)
-			}
-			log.Println("Weather image generated successfully, starting server...")
+			// Start server first for health checks
+			log.Printf("Starting server on port %s...", port)
+
+			// Generate weather image asynchronously after server starts
+			go func() {
+				log.Printf("Generating weather image for %s, %s...", city, countryCode)
+				if err := generateWeatherImage(city, countryCode); err != nil {
+					log.Printf("Failed to generate weather image: %v", err)
+				} else {
+					log.Println("Weather image generated successfully")
+				}
+			}()
+
 			startServer()
 		},
 	}
@@ -121,7 +128,6 @@ func startServer() {
 	http.HandleFunc("/weather", weatherHandler)
 	http.HandleFunc("/health", healthHandler)
 
-	fmt.Printf("Starting server on port %s...\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
 }
 
