@@ -101,3 +101,11 @@ Returns:
   - additionally it supports fetching weather data according to our requirements
   - I want to implement a data structure that represents the API response
 - [x] Build the functionality to fetch the weather data according to the requirements
+- [ ] Add the OpenAI client library https://github.com/sashabaranov/go-openai
+- [ ] We pass in the OPENAI_TOKEN as an environment variable.
+- [ ] Implement a new module with the following interface: we pass in a `WeatherResponse` and it returns the generated
+      image. The module has an internal hard-coded variable for the prompt describing that we want to have an image
+      generated for the current days weather and it adds the weather data in some form to the prompt just add the
+      serialized json payload to the prompt.
+- [ ] Clarify in which image format we receive the data from OpenAI
+- [ ] The generated image is then returned in our endpoint as a JPG
