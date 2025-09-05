@@ -1,10 +1,13 @@
 package imagegen
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"log"
 	"net/http"
@@ -28,7 +31,7 @@ func NewImageGenerator(token string) (*ImageGenerator, error) {
 	}, nil
 }
 
-const weatherPrompt = `Create a comic showing the weather conditions for today based on the following weather data. The image should capture the atmospheric conditions, sky appearance, and overall weather mood throughout the day. Use artistic interpretation to show how the weather would look and feel. Show a person from the far wearing appropriate cloths for the weather conditions. The comic is in landscape mode, it has three frames one showing the weather during the morning hours, one during the midday and one during the afternoon.
+const weatherPrompt = `Create a comic showing the weather conditions for today based on the following weather data. The image should capture the atmospheric conditions, sky appearance, and overall weather mood throughout the day. Use artistic interpretation to show how the weather would look and feel. Show a person from the far wearing appropriate cloths for the weather conditions. The comic is in landscape mode, it has three frames one showing the weather during the morning hours, one during the midday and one during the afternoon. Make sure the whole image has a white boarder around it.
 
 Weather data: %s`
 
@@ -56,11 +59,21 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 		return nil, fmt.Errorf("no image data returned from OpenAI")
 	}
 
-	// gpt-image-1 returns base64 data, not URLs
 	imageData := resp.Data[0]
 	if imageData.B64JSON != "" {
 		log.Printf("Decoding base64 image data")
-		return base64.StdEncoding.DecodeString(imageData.B64JSON)
+		pngData, err := base64.StdEncoding.DecodeString(imageData.B64JSON)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode base64 image: %w", err)
+		}
+
+		log.Printf("Converting PNG to JPG")
+		jpgData, err := convertPNGToJPG(pngData)
+		if err != nil {
+			return nil, fmt.Errorf("failed to convert PNG to JPG: %w", err)
+		}
+
+		return jpgData, nil
 	} else {
 		return nil, fmt.Errorf("no base64 image data found in response")
 	}
@@ -83,4 +96,21 @@ func (ig *ImageGenerator) downloadImage(url string) ([]byte, error) {
 	}
 
 	return imageData, nil
+}
+
+func convertPNGToJPG(pngData []byte) ([]byte, error) {
+	img, err := png.Decode(bytes.NewReader(pngData))
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode PNG: %w", err)
+	}
+
+	var jpgBuffer bytes.Buffer
+
+	options := &jpeg.Options{Quality: 85}
+	err = jpeg.Encode(&jpgBuffer, img, options)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode as JPG: %w", err)
+	}
+
+	return jpgBuffer.Bytes(), nil
 }
