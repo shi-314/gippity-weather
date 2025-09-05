@@ -8,7 +8,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"os"
 
 	"gippity-weather/openmeteo"
 	"github.com/sashabaranov/go-openai"
@@ -18,10 +17,9 @@ type ImageGenerator struct {
 	client *openai.Client
 }
 
-func NewImageGenerator() (*ImageGenerator, error) {
-	token := os.Getenv("OPENAI_TOKEN")
+func NewImageGenerator(token string) (*ImageGenerator, error) {
 	if token == "" {
-		return nil, fmt.Errorf("OPENAI_TOKEN environment variable is required")
+		return nil, fmt.Errorf("OpenAI token is required")
 	}
 
 	client := openai.NewClient(token)

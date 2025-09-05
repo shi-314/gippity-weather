@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"gippity-weather/imagegen"
@@ -13,7 +14,15 @@ import (
 
 var port string
 
+var openaiToken string
+
 func main() {
+	// Check for required environment variables
+	openaiToken = os.Getenv("OPENAI_TOKEN")
+	if openaiToken == "" {
+		log.Fatal("OPENAI_TOKEN environment variable is required")
+	}
+
 	var rootCmd = &cobra.Command{
 		Use:   "gippity-weather",
 		Short: "AI Weather Image Server",
@@ -76,7 +85,7 @@ func weatherHandler(w http.ResponseWriter, r *http.Request) {
 		log.Printf("  Cloud Cover: %d%%", weatherData.Hourly.CloudCover[currentHour])
 	}
 
-	imageGen, err := imagegen.NewImageGenerator()
+	imageGen, err := imagegen.NewImageGenerator(openaiToken)
 	if err != nil {
 		log.Printf("Image generation error: %v", err)
 		http.Error(w, "Failed to initialize image generator", http.StatusInternalServerError)
