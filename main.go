@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"gippity-weather/imagegen"
@@ -48,20 +51,46 @@ func main() {
 		Short: "AI Weather Image Server",
 		Long:  "A Go-based webserver that receives location and returns GPT generated images showing weather throughout the day",
 		Run: func(cmd *cobra.Command, args []string) {
+			// Create context for graceful shutdown
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+
 			// Start server first for health checks
 			log.Printf("Starting server on port %s...", port)
 
 			// Generate weather image asynchronously after server starts
 			go func() {
-				log.Printf("Generating weather image for %s, %s...", city, countryCode)
+				log.Printf("Generating initial weather image for %s, %s...", city, countryCode)
 				if err := generateWeatherImage(city, countryCode); err != nil {
 					log.Printf("Failed to generate weather image: %v", err)
 				} else {
-					log.Println("Weather image generated successfully")
+					log.Println("Initial weather image generated successfully")
 				}
 			}()
 
-			startServer()
+			// Start background job scheduler
+			go startBackgroundScheduler(ctx, city, countryCode)
+
+			// Start HTTP server
+			server := startServer()
+
+			// Wait for interrupt signal to gracefully shutdown
+			quit := make(chan os.Signal, 1)
+			signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+			<-quit
+
+			log.Println("Shutting down server...")
+			cancel() // Cancel background jobs
+
+			// Give server 30 seconds to shutdown gracefully
+			shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer shutdownCancel()
+
+			if err := server.Shutdown(shutdownCtx); err != nil {
+				log.Printf("Server forced to shutdown: %v", err)
+			}
+
+			log.Println("Server exited")
 		},
 	}
 
@@ -124,11 +153,43 @@ func generateWeatherImage(city, countryCode string) error {
 	return nil
 }
 
-func startServer() {
+func startBackgroundScheduler(ctx context.Context, city, countryCode string) {
+	ticker := time.NewTicker(12 * time.Hour)
+	defer ticker.Stop()
+
+	log.Println("Background scheduler started - weather will be updated every 6 hours")
+
+	for {
+		select {
+		case <-ctx.Done():
+			log.Println("Background scheduler stopping...")
+			return
+		case <-ticker.C:
+			log.Printf("Background update: Regenerating weather image for %s, %s...", city, countryCode)
+			if err := generateWeatherImage(city, countryCode); err != nil {
+				log.Printf("Background update failed: %v", err)
+			} else {
+				log.Println("Background update: Weather image regenerated successfully")
+			}
+		}
+	}
+}
+
+func startServer() *http.Server {
 	http.HandleFunc("/weather", weatherHandler)
 	http.HandleFunc("/health", healthHandler)
 
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	server := &http.Server{
+		Addr: ":" + port,
+	}
+
+	go func() {
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server failed to start: %v", err)
+		}
+	}()
+
+	return server
 }
 
 func weatherHandler(w http.ResponseWriter, r *http.Request) {

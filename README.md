@@ -17,7 +17,7 @@
 The application requires the following environment variables:
 
 - `OPENAI_TOKEN`: Your OpenAI API token for image generation
-- `COUNTRY_CODE`: Two-letter country code (e.g., "DE", "US", "GB")  
+- `COUNTRY_CODE`: Two-letter country code (e.g., "DE", "US", "GB")
 - `CITY`: City name for weather data (e.g., "Berlin", "New York")
 
 The application will fail to start if any of these variables are missing.
@@ -136,3 +136,9 @@ Returns:
 - [x] Add thread-safety to weather cache
   - Use sync.RWMutex for concurrent read/write access
   - Ensure cache is safe for multiple simultaneous HTTP requests
+- [x] Implement background job for automatic weather updates
+  - Schedule weather data refresh every 6 hours
+  - Automatically regenerate weather image every 6 hours
+  - Use Go's time.Ticker or similar mechanism for scheduling
+  - Ensure background updates don't interfere with HTTP requests
+  - Add graceful shutdown handling for background goroutines
