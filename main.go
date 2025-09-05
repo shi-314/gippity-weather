@@ -41,6 +41,7 @@ func main() {
 
 func startServer() {
 	http.HandleFunc("/weather", weatherHandler)
+	http.HandleFunc("/health", healthHandler)
 
 	fmt.Printf("Starting server on port %s...\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
@@ -103,4 +104,9 @@ func weatherHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(imageData)))
 	w.WriteHeader(http.StatusOK)
 	w.Write(imageData)
+}
+
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("OK"))
 }
