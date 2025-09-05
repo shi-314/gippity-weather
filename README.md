@@ -1,15 +1,26 @@
 # AI Weather Image
 
-- go based Webserver that receives the location and returns a GPT generated image to show how the weather is going to
-  look like throughout the day. Additionally it receives additional parameters for the prompt.
-- It has a hard coded prompt
-- It fits the image into a predefined display size which are given via url query parameters.
+- Go-based web server that generates a GPT weather image during startup and serves it via HTTP endpoint
+- Location is configured via environment variables (COUNTRY_CODE and CITY)
+- Weather image is generated once during startup using current day's weather data
+- Image is served from memory with ETag support for efficient caching
+- Uses a hard-coded prompt optimized for weather visualization
 
 # Requirements
 
 - Uses OpenMeteo API to fetch the weather for the location and the current day: weather code, wind speed & gusts,
   temperature and precipitation by hour.
 - Use the following units: celcius, meter per second, millimeter
+
+## Environment Variables
+
+The application requires the following environment variables:
+
+- `OPENAI_TOKEN`: Your OpenAI API token for image generation
+- `COUNTRY_CODE`: Two-letter country code (e.g., "DE", "US", "GB")  
+- `CITY`: City name for weather data (e.g., "Berlin", "New York")
+
+The application will fail to start if any of these variables are missing.
 
 Example URL to get the API data:
 https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,cloud_cover&timezone=auto&forecast_days=1
@@ -109,16 +120,19 @@ Returns:
       serialized json payload to the prompt.
 - [x] Clarify in which image format we receive the data from OpenAI
 - [x] The generated image is then returned in our endpoint as a JPG
-- [ ] Implement startup-based image generation
+- [x] Implement startup-based image generation
   - Read COUNTRY_CODE and CITY environment variables on application startup
   - Perform geocoding and weather data fetching during startup
   - Generate weather image once during startup and keep it in memory
   - Store unix timestamp of image generation for ETag support
-- [ ] Add ETag header support for in-memory cached image
+- [x] Add ETag header support for in-memory cached image
   - Return ETag header using unix timestamp of image generation
   - Handle If-None-Match header from clients
   - Return 304 Not Modified when ETag matches
-- [ ] Update /weather endpoint to serve pre-generated image
+- [x] Update /weather endpoint to serve pre-generated image
   - Remove city/country parameters from endpoint (now read from environment)
   - Return pre-generated image from memory with appropriate ETag headers
   - Endpoint should be fast since image is already generated
+- [x] Add thread-safety to weather cache
+  - Use sync.RWMutex for concurrent read/write access
+  - Ensure cache is safe for multiple simultaneous HTTP requests

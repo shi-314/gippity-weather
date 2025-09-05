@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
+	"sync"
 	"time"
 
 	"gippity-weather/imagegen"
@@ -13,14 +15,32 @@ import (
 )
 
 var port string
-
 var openaiToken string
 
+// Global cache for the generated weather image
+type WeatherCache struct {
+	mu        sync.RWMutex
+	ImageData []byte
+	Timestamp int64
+	ETag      string
+}
+
+var weatherCache = &WeatherCache{}
+
 func main() {
-	// Check for required environment variables
 	openaiToken = os.Getenv("OPENAI_TOKEN")
 	if openaiToken == "" {
 		log.Fatal("OPENAI_TOKEN environment variable is required")
+	}
+
+	countryCode := os.Getenv("COUNTRY_CODE")
+	if countryCode == "" {
+		log.Fatal("COUNTRY_CODE environment variable is required")
+	}
+
+	city := os.Getenv("CITY")
+	if city == "" {
+		log.Fatal("CITY environment variable is required")
 	}
 
 	var rootCmd = &cobra.Command{
@@ -28,6 +48,12 @@ func main() {
 		Short: "AI Weather Image Server",
 		Long:  "A Go-based webserver that receives location and returns GPT generated images showing weather throughout the day",
 		Run: func(cmd *cobra.Command, args []string) {
+			// Generate weather image during startup
+			log.Printf("Generating weather image for %s, %s during startup...", city, countryCode)
+			if err := generateWeatherImage(city, countryCode); err != nil {
+				log.Fatalf("Failed to generate weather image: %v", err)
+			}
+			log.Println("Weather image generated successfully, starting server...")
 			startServer()
 		},
 	}
@@ -39,41 +65,22 @@ func main() {
 	}
 }
 
-func startServer() {
-	http.HandleFunc("/weather", weatherHandler)
-	http.HandleFunc("/health", healthHandler)
-
-	fmt.Printf("Starting server on port %s...\n", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
-}
-
-func weatherHandler(w http.ResponseWriter, r *http.Request) {
-	city := r.URL.Query().Get("city")
-	country := r.URL.Query().Get("country")
-
-	if city == "" || country == "" {
-		http.Error(w, "city and country parameters are required", http.StatusBadRequest)
-		return
-	}
-
-	log.Printf("Weather request for city: %s, country: %s", city, country)
-
+func generateWeatherImage(city, countryCode string) error {
 	client := openmeteo.NewClient()
 
-	location, err := client.Geocoding(city, country)
+	location, err := client.Geocoding(city, countryCode)
 	if err != nil {
-		log.Printf("Geocoding error: %v", err)
-		http.Error(w, "Failed to find location", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("geocoding failed: %w", err)
 	}
+
+	log.Printf("Location found: %s, %s (%.4f, %.4f)", location.Name, location.Country, location.Latitude, location.Longitude)
 
 	weatherData, err := client.GetWeatherData(location.Latitude, location.Longitude)
 	if err != nil {
-		log.Printf("Weather data error: %v", err)
-		http.Error(w, "Failed to fetch weather data", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("weather data fetch failed: %w", err)
 	}
 
+	// Log current weather for debugging
 	currentHour := time.Now().Hour()
 	if currentHour < len(weatherData.Hourly.Time) {
 		log.Printf("Current hour (%d) weather data:", currentHour)
@@ -88,20 +95,61 @@ func weatherHandler(w http.ResponseWriter, r *http.Request) {
 
 	imageGen, err := imagegen.NewImageGenerator(openaiToken)
 	if err != nil {
-		log.Printf("Image generation error: %v", err)
-		http.Error(w, "Failed to initialize image generator", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("image generator initialization failed: %w", err)
 	}
 
 	imageData, err := imageGen.GenerateWeatherImage(weatherData)
 	if err != nil {
-		log.Printf("Failed to generate image: %v", err)
-		http.Error(w, "Failed to generate weather image", http.StatusInternalServerError)
+		return fmt.Errorf("image generation failed: %w", err)
+	}
+
+	// Cache the image with timestamp (thread-safe)
+	timestamp := time.Now().Unix()
+	etag := strconv.FormatInt(timestamp, 10)
+
+	weatherCache.mu.Lock()
+	weatherCache.ImageData = imageData
+	weatherCache.Timestamp = timestamp
+	weatherCache.ETag = etag
+	weatherCache.mu.Unlock()
+
+	log.Printf("Weather image cached with ETag: %s", etag)
+	return nil
+}
+
+func startServer() {
+	http.HandleFunc("/weather", weatherHandler)
+	http.HandleFunc("/health", healthHandler)
+
+	fmt.Printf("Starting server on port %s...\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, nil))
+}
+
+func weatherHandler(w http.ResponseWriter, r *http.Request) {
+	weatherCache.mu.RLock()
+
+	imageData := weatherCache.ImageData
+	etag := weatherCache.ETag
+	weatherCache.mu.RUnlock()
+
+	if len(imageData) == 0 {
+		log.Println("Weather image not cached yet")
+		http.Error(w, "Weather image not available", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("Serving weather image with ETag: %s", etag)
+
+	if ifNoneMatch := r.Header.Get("If-None-Match"); ifNoneMatch == etag {
+		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(imageData)))
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+
 	w.WriteHeader(http.StatusOK)
 	w.Write(imageData)
 }
