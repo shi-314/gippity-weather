@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"gippity-weather/imagegen"
 	"gippity-weather/openmeteo"
 	"github.com/spf13/cobra"
 )
@@ -75,6 +76,22 @@ func weatherHandler(w http.ResponseWriter, r *http.Request) {
 		log.Printf("  Cloud Cover: %d%%", weatherData.Hourly.CloudCover[currentHour])
 	}
 
-	w.WriteHeader(http.StatusOK)
-}
+	imageGen, err := imagegen.NewImageGenerator()
+	if err != nil {
+		log.Printf("Image generation error: %v", err)
+		http.Error(w, "Failed to initialize image generator", http.StatusInternalServerError)
+		return
+	}
 
+	imageData, err := imageGen.GenerateWeatherImage(weatherData)
+	if err != nil {
+		log.Printf("Failed to generate image: %v", err)
+		http.Error(w, "Failed to generate weather image", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Length", fmt.Sprintf("%d", len(imageData)))
+	w.WriteHeader(http.StatusOK)
+	w.Write(imageData)
+}
