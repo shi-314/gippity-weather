@@ -48,7 +48,7 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 		Prompt: prompt,
 		Model:  openai.CreateImageModelGptImage1,
 		N:      1,
-		Size:   openai.CreateImageSize1024x1024,
+		Size:   openai.CreateImageSize1536x1024,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create image: %w", err)
