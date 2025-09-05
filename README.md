@@ -89,15 +89,15 @@ Returns:
 
 # Tasks
 
-- [ ] Add Cobra library for command line arguments
-- [ ] Implement a simple web server that start and let me set the port via command line argument
-- [ ] The webserver serves a simple endpoint /weather which accepts the following command line arguments:
+- [x] Add Cobra library for command line arguments
+- [x] Implement a simple web server that start and let me set the port via command line argument
+- [x] The webserver serves a simple endpoint /weather which accepts the following command line arguments:
   - city, country both string, the country is a country code
   - this endpoint just returns 200 for now without any payload
   - it logs the weather data for the current hour
-- [ ] Implement a module for the OpenMeteo API client
+- [x] Implement a module for the OpenMeteo API client
   - the client supports geocoding: to retrieve lat and lang based on country code and city: it just returns the first
     match
   - additionally it supports fetching weather data according to our requirements
   - I want to implement a data structure that represents the API response
-- [ ] Build the functionality to fetch the weather data according to the requirements
+- [x] Build the functionality to fetch the weather data according to the requirements
