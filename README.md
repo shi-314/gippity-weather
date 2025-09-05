@@ -109,3 +109,19 @@ Returns:
       serialized json payload to the prompt.
 - [x] Clarify in which image format we receive the data from OpenAI
 - [x] The generated image is then returned in our endpoint as a JPG
+- [ ] Implement caching system to avoid generating new images more frequently than every full hour
+  - Cache should be keyed by country and city (location)
+  - Cache should store generated images with timestamp
+  - Only generate new image if no cached version exists or cached version is older than 1 hour
+- [ ] Add ETag header support
+  - Return ETag header with cached/generated images
+  - Handle If-None-Match header from clients
+  - Return 304 Not Modified when appropriate
+- [ ] Implement cache folder for persistent image storage
+  - Create cache directory structure (e.g., /cache or ./cache)
+  - Store generated images as files in cache folder with proper naming scheme
+  - Include metadata file or embed timestamp in filename for cache expiration
+- [ ] Configure Dokku deployment with persistent volume
+  - Update Dokku configuration to mount cache folder as persistent volume
+  - Ensure cache folder survives container restarts and deployments
+  - Document volume setup in deployment instructions
