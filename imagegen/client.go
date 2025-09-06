@@ -10,7 +10,10 @@ import (
 	"image/png"
 	"io"
 	"log"
+	"math"
 	"net/http"
+	"slices"
+	"time"
 
 	"gippity-weather/openmeteo"
 	"github.com/sashabaranov/go-openai"
@@ -19,6 +22,20 @@ import (
 type ImageGenerator struct {
 	client *openai.Client
 }
+
+type PeriodSummary struct {
+	Period           string  `json:"period"`
+	MinTemp          float64 `json:"min_temp"`
+	MaxTemp          float64 `json:"max_temp"`
+	MinWindSpeed     float64 `json:"min_wind_speed"`
+	MaxWindSpeed     float64 `json:"max_wind_speed"`
+	AvgCloudCover    float64 `json:"avg_cloud_cover"`
+	MinPrecipitation float64 `json:"min_precipitation"`
+	MaxPrecipitation float64 `json:"max_precipitation"`
+	WeatherCodes     []int   `json:"weather_codes"`
+}
+
+type WeatherSummary []PeriodSummary
 
 func NewImageGenerator(token string) (*ImageGenerator, error) {
 	if token == "" {
@@ -31,14 +48,105 @@ func NewImageGenerator(token string) (*ImageGenerator, error) {
 	}, nil
 }
 
-const weatherPrompt = `Create a comic showing the weather conditions for today based on the following weather data. The image should capture the atmospheric conditions, sky appearance, and overall weather mood throughout the day. Use artistic interpretation to show how the weather would look and feel. Show a person from the far wearing appropriate cloths for the weather conditions. The comic is in landscape mode, it has three frames one showing the weather during the morning hours, one during the midday and one during the afternoon. Make sure the whole image has a white boarder around it.
+func summarizeWeatherData(weather *openmeteo.WeatherResponse) (WeatherSummary, error) {
+	if len(weather.Hourly.Time) == 0 {
+		return nil, fmt.Errorf("no hourly weather data available")
+	}
 
-Weather data: %s`
+	morning := summarizePeriod(weather, 6, 11, "Morning")
+	midday := summarizePeriod(weather, 12, 17, "Midday")
+	afternoon := summarizePeriod(weather, 18, 23, "Afternoon")
+
+	return WeatherSummary{morning, midday, afternoon}, nil
+}
+
+func summarizePeriod(weather *openmeteo.WeatherResponse, startHour, endHour int, periodName string) PeriodSummary {
+	var temps, windSpeeds, windGusts, precips []float64
+	var cloudCovers []int
+	var weatherCodes []int
+
+	for i, timeStr := range weather.Hourly.Time {
+		t, err := time.Parse("2006-01-02T15:04", timeStr)
+		if err != nil {
+			continue
+		}
+
+		hour := t.Hour()
+		if hour >= startHour && hour <= endHour {
+			if i < len(weather.Hourly.Temperature2m) {
+				temps = append(temps, weather.Hourly.Temperature2m[i])
+			}
+			if i < len(weather.Hourly.WindSpeed10m) {
+				windSpeeds = append(windSpeeds, weather.Hourly.WindSpeed10m[i])
+			}
+			if i < len(weather.Hourly.WindGusts10m) {
+				windGusts = append(windGusts, weather.Hourly.WindGusts10m[i])
+			}
+			if i < len(weather.Hourly.Precipitation) {
+				precips = append(precips, weather.Hourly.Precipitation[i])
+			}
+			if i < len(weather.Hourly.CloudCover) {
+				cloudCovers = append(cloudCovers, weather.Hourly.CloudCover[i])
+			}
+			if i < len(weather.Hourly.WeatherCode) {
+				weatherCodes = append(weatherCodes, weather.Hourly.WeatherCode[i])
+			}
+		}
+	}
+
+	slices.Sort(weatherCodes)
+
+	return PeriodSummary{
+		Period:           periodName,
+		MinTemp:          slices.Min(temps),
+		MaxTemp:          slices.Max(temps),
+		MinWindSpeed:     slices.Min(windSpeeds),
+		MaxWindSpeed:     slices.Max(windGusts),
+		AvgCloudCover:    average(cloudCovers),
+		MinPrecipitation: slices.Min(precips),
+		MaxPrecipitation: slices.Max(precips),
+		WeatherCodes:     slices.Compact(weatherCodes),
+	}
+}
+
+func average(values []int) float64 {
+	if len(values) == 0 {
+		return 0
+	}
+	sum := 0
+	for _, v := range values {
+		sum += v
+	}
+	return math.Round((float64(sum)/float64(len(values)))*100) / 100
+}
+
+const weatherPrompt = `Create a comic showing the weather conditions for today based on the following summarized weather data. The data includes three time periods (morning, midday, afternoon) with temperature ranges, wind speeds, cloud coverage, precipitation, and weather codes for each period.
+
+The comic should be in landscape mode with three frames showing:
+1. Morning (6 AM - 11 AM) weather conditions
+2. Midday (12 PM - 5 PM) weather conditions  
+3. Afternoon (6 PM - 11 PM) weather conditions
+
+For each frame, interpret the weather data to show:
+- Temperature range in Celcius through clothing choices and environmental cues
+- Wind speeds in m/s through movement of objects, clothing, and vegetation
+- Cloud coverage through sky appearance and lighting
+- Precipitation through rain, snow, or clear conditions
+- Weather codes to determine overall weather patterns
+
+Show a person from the back looking at the sky in each frame wearing appropriate clothing for the weather conditions. Use artistic interpretation to capture the atmospheric conditions, sky appearance, and overall weather mood. Make sure the whole image has a white border around it.
+
+Summarized weather data: %s`
 
 func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherResponse) ([]byte, error) {
-	weatherJSON, err := json.Marshal(weather)
+	weatherSummary, err := summarizeWeatherData(weather)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal weather data: %w", err)
+		return nil, fmt.Errorf("failed to summarize weather data: %w", err)
+	}
+
+	weatherJSON, err := json.Marshal(weatherSummary)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal weather summary: %w", err)
 	}
 
 	prompt := fmt.Sprintf(weatherPrompt, string(weatherJSON))

@@ -124,4 +124,3 @@ func (c *Client) GetWeatherData(latitude, longitude float64) (*WeatherResponse, 
 
 	return &weatherResp, nil
 }
-
