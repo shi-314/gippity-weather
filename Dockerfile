@@ -33,6 +33,4 @@ COPY --from=builder /app/gippity-weather .
 # Expose port for local development (Dokku will handle dynamic port mapping)
 EXPOSE 8080
 
-# Command to run the application with required port argument
-# Use PORT environment variable from deployment, fallback to 8080 for local development
-CMD sh -c './gippity-weather --port ${PORT:-8080}' 
+CMD sh -c './gippity-weather --port ${PORT:-8080} --openai-token ${OPENAI_TOKEN} --country-code ${COUNTRY_CODE} --city ${CITY}' 

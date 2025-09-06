@@ -19,6 +19,8 @@ import (
 
 var port string
 var openaiToken string
+var countryCode string
+var city string
 
 // Global cache for the generated weather image
 type WeatherCache struct {
@@ -31,26 +33,22 @@ type WeatherCache struct {
 var weatherCache = &WeatherCache{}
 
 func main() {
-	openaiToken = os.Getenv("OPENAI_TOKEN")
-	if openaiToken == "" {
-		log.Fatal("OPENAI_TOKEN environment variable is required")
-	}
-
-	countryCode := os.Getenv("COUNTRY_CODE")
-	if countryCode == "" {
-		log.Fatal("COUNTRY_CODE environment variable is required")
-	}
-
-	city := os.Getenv("CITY")
-	if city == "" {
-		log.Fatal("CITY environment variable is required")
-	}
 
 	var rootCmd = &cobra.Command{
 		Use:   "gippity-weather",
 		Short: "AI Weather Image Server",
 		Long:  "A Go-based webserver that receives location and returns GPT generated images showing weather throughout the day",
 		Run: func(cmd *cobra.Command, args []string) {
+			// Validate required flags
+			if openaiToken == "" {
+				log.Fatal("--openai-token is required")
+			}
+			if countryCode == "" {
+				log.Fatal("--country-code is required")
+			}
+			if city == "" {
+				log.Fatal("--city is required")
+			}
 			// Create context for graceful shutdown
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -95,6 +93,13 @@ func main() {
 	}
 
 	rootCmd.Flags().StringVarP(&port, "port", "p", "8080", "Port to run the server on")
+	rootCmd.Flags().StringVarP(&openaiToken, "openai-token", "t", "", "OpenAI API token (required)")
+	rootCmd.Flags().StringVarP(&countryCode, "country-code", "c", "", "Country code (required)")
+	rootCmd.Flags().StringVarP(&city, "city", "", "", "City name (required)")
+
+	rootCmd.MarkFlagRequired("openai-token")
+	rootCmd.MarkFlagRequired("country-code")
+	rootCmd.MarkFlagRequired("city")
 
 	if err := rootCmd.Execute(); err != nil {
 		log.Fatal(err)
