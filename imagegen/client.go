@@ -142,7 +142,7 @@ For each frame, interpret the weather data to show:
 
 Use the city and country information to provide appropriate geographic and cultural context for the visualization (architecture, landscape, vegetation, clothing styles appropriate for that region).
 
-Show a person further away from the back looking at the sky in each frame wearing appropriate clothing for the weather conditions and location. Use artistic interpretation to capture the atmospheric conditions, sky appearance, and overall weather mood. Use simple colors and avoid very small details. Make sure the whole image has a white border around it.
+Show a person far away from the back looking at the sky in each frame wearing appropriate clothing for the weather conditions and location. Use artistic interpretation to capture the atmospheric conditions, sky appearance, and overall weather mood. Make sure the whole image has a white border around it.
 
 Location and weather data: %s`
 
