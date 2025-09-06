@@ -144,6 +144,8 @@ Use the city and country information to provide appropriate geographic and cultu
 
 Show a person far away from the back looking at the sky in each frame wearing appropriate clothing for the weather conditions and location. Use artistic interpretation to capture the atmospheric conditions, sky appearance, and overall weather mood. Make sure the whole image has a white border around it.
 
+Don't display any of the data directly as text except of the period.
+
 Location and weather data: %s`
 
 func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherResponse, city, country string) ([]byte, error) {
