@@ -6,17 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"image/jpeg"
-	"image/png"
-	"io"
-	"log"
-	"math"
-	"net/http"
-	"slices"
-	"time"
-
 	"gippity-weather/openmeteo"
 	"github.com/sashabaranov/go-openai"
+	"image/jpeg"
+	"image/png"
+	"log"
+	"math"
+	"slices"
+	"time"
 )
 
 type ImageGenerator struct {
@@ -167,7 +164,7 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 
 	prompt := fmt.Sprintf(weatherPrompt, string(promptJSON))
 
-	log.Printf("Generated prompt for image generation (length: %d chars):\n", len(prompt))
+	log.Printf("Generated prompt for image generation (length: %d chars):\n%s", len(prompt), prompt)
 
 	resp, err := ig.client.CreateImage(context.Background(), openai.ImageRequest{
 		Prompt: prompt,
@@ -182,6 +179,16 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 	if len(resp.Data) == 0 {
 		return nil, fmt.Errorf("no image data returned from OpenAI")
 	}
+
+	// Log token usage information
+	log.Printf("Token usage - Total: %d, Input: %d, Output: %d",
+		resp.Usage.TotalTokens,
+		resp.Usage.InputTokens,
+		resp.Usage.OutputTokens)
+
+	log.Printf("Input token details - Text: %d, Image: %d",
+		resp.Usage.InputTokensDetails.TextTokens,
+		resp.Usage.InputTokensDetails.ImageTokens)
 
 	imageData := resp.Data[0]
 	if imageData.B64JSON != "" {
@@ -201,25 +208,6 @@ func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherRespons
 	} else {
 		return nil, fmt.Errorf("no base64 image data found in response")
 	}
-}
-
-func (ig *ImageGenerator) downloadImage(url string) ([]byte, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, fmt.Errorf("failed to download image: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("failed to download image: status %d", resp.StatusCode)
-	}
-
-	imageData, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read image data: %w", err)
-	}
-
-	return imageData, nil
 }
 
 func convertPNGToJPG(pngData []byte) ([]byte, error) {
