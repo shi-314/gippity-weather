@@ -145,23 +145,45 @@ func generateWeatherImage(city, countryCode string) error {
 	return nil
 }
 
-func startBackgroundScheduler(ctx context.Context, city, countryCode string) {
-	ticker := time.NewTicker(12 * time.Hour)
-	defer ticker.Stop()
+func getNextScheduledTime() time.Time {
+	scheduledHours := []int{4, 12, 16}
+	now := time.Now()
 
-	log.Println("Background scheduler started - weather will be updated every 6 hours")
+	for _, hour := range scheduledHours {
+		scheduledTime := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, now.Location())
+		if scheduledTime.After(now) {
+			return scheduledTime
+		}
+	}
+
+	nextDay := now.AddDate(0, 0, 1)
+	return time.Date(nextDay.Year(), nextDay.Month(), nextDay.Day(), scheduledHours[0], 0, 0, 0, now.Location())
+}
+
+func startBackgroundScheduler(ctx context.Context, city, countryCode string) {
+	log.Println("Background scheduler started - weather will be updated at 04:00, 12:00, and 16:00 daily")
 
 	for {
+		nextScheduledTime := getNextScheduledTime()
+		duration := time.Until(nextScheduledTime)
+
+		log.Printf("Next weather update scheduled for: %s (in %s)",
+			nextScheduledTime.Format("15:04 on 2006-01-02"),
+			duration.Truncate(time.Minute))
+
+		timer := time.NewTimer(duration)
+
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			log.Println("Background scheduler stopping...")
 			return
-		case <-ticker.C:
-			log.Printf("Background update: Regenerating weather image for %s, %s...", city, countryCode)
+		case <-timer.C:
+			log.Printf("Scheduled update: Regenerating weather image for %s, %s...", city, countryCode)
 			if err := generateWeatherImage(city, countryCode); err != nil {
-				log.Printf("Background update failed: %v", err)
+				log.Printf("Scheduled update failed: %v", err)
 			} else {
-				log.Println("Background update: Weather image regenerated successfully")
+				log.Println("Scheduled update: Weather image regenerated successfully")
 			}
 		}
 	}
