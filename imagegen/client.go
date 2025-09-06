@@ -37,6 +37,12 @@ type PeriodSummary struct {
 
 type WeatherSummary []PeriodSummary
 
+type PromptData struct {
+	City    string         `json:"city"`
+	Country string         `json:"country"`
+	Weather WeatherSummary `json:"weather"`
+}
+
 func NewImageGenerator(token string) (*ImageGenerator, error) {
 	if token == "" {
 		return nil, fmt.Errorf("OpenAI token is required")
@@ -120,7 +126,7 @@ func average(values []int) float64 {
 	return math.Round((float64(sum)/float64(len(values)))*100) / 100
 }
 
-const weatherPrompt = `Create a comic showing the weather conditions for today based on the following summarized weather data. The data includes three time periods (morning, midday, afternoon) with temperature ranges, wind speeds, cloud coverage, precipitation, and weather codes for each period.
+const weatherPrompt = `Create a comic showing the weather conditions for today based on the following data. The data includes the city location and summarized weather information for three time periods (morning, midday, afternoon) with temperature ranges, wind speeds, cloud coverage, precipitation, and weather codes.
 
 The comic should be in landscape mode with three frames showing:
 1. Morning (6 AM - 11 AM) weather conditions
@@ -134,22 +140,30 @@ For each frame, interpret the weather data to show:
 - Precipitation through rain, snow, or clear conditions
 - Weather codes to determine overall weather patterns
 
-Show a person from the back looking at the sky in each frame wearing appropriate clothing for the weather conditions. Use artistic interpretation to capture the atmospheric conditions, sky appearance, and overall weather mood. Make sure the whole image has a white border around it.
+Use the city and country information to provide appropriate geographic and cultural context for the visualization (architecture, landscape, vegetation, clothing styles appropriate for that region).
 
-Summarized weather data: %s`
+Show a person further away from the back looking at the sky in each frame wearing appropriate clothing for the weather conditions and location. Use artistic interpretation to capture the atmospheric conditions, sky appearance, and overall weather mood. Make sure the whole image has a white border around it.
 
-func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherResponse) ([]byte, error) {
+Location and weather data: %s`
+
+func (ig *ImageGenerator) GenerateWeatherImage(weather *openmeteo.WeatherResponse, city, country string) ([]byte, error) {
 	weatherSummary, err := summarizeWeatherData(weather)
 	if err != nil {
 		return nil, fmt.Errorf("failed to summarize weather data: %w", err)
 	}
 
-	weatherJSON, err := json.Marshal(weatherSummary)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal weather summary: %w", err)
+	promptData := PromptData{
+		City:    city,
+		Country: country,
+		Weather: weatherSummary,
 	}
 
-	prompt := fmt.Sprintf(weatherPrompt, string(weatherJSON))
+	promptJSON, err := json.Marshal(promptData)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal prompt data: %w", err)
+	}
+
+	prompt := fmt.Sprintf(weatherPrompt, string(promptJSON))
 
 	log.Printf("Generated prompt for image generation (length: %d chars):\n%s", len(prompt), prompt)
 

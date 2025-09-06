@@ -116,25 +116,12 @@ func generateWeatherImage(city, countryCode string) error {
 		return fmt.Errorf("weather data fetch failed: %w", err)
 	}
 
-	// Log current weather for debugging
-	currentHour := time.Now().Hour()
-	if currentHour < len(weatherData.Hourly.Time) {
-		log.Printf("Current hour (%d) weather data:", currentHour)
-		log.Printf("  Time: %s", weatherData.Hourly.Time[currentHour])
-		log.Printf("  Temperature: %.1f°C", weatherData.Hourly.Temperature2m[currentHour])
-		log.Printf("  Precipitation: %.1f mm", weatherData.Hourly.Precipitation[currentHour])
-		log.Printf("  Weather Code: %d", weatherData.Hourly.WeatherCode[currentHour])
-		log.Printf("  Wind Speed: %.1f m/s", weatherData.Hourly.WindSpeed10m[currentHour])
-		log.Printf("  Wind Gusts: %.1f m/s", weatherData.Hourly.WindGusts10m[currentHour])
-		log.Printf("  Cloud Cover: %d%%", weatherData.Hourly.CloudCover[currentHour])
-	}
-
 	imageGen, err := imagegen.NewImageGenerator(openaiToken)
 	if err != nil {
 		return fmt.Errorf("image generator initialization failed: %w", err)
 	}
 
-	imageData, err := imageGen.GenerateWeatherImage(weatherData)
+	imageData, err := imageGen.GenerateWeatherImage(weatherData, city, countryCode)
 	if err != nil {
 		return fmt.Errorf("image generation failed: %w", err)
 	}
