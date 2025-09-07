@@ -2,7 +2,8 @@
 
 Generates AI-powered weather visualization comics using OpenAI's image generation model and weather data pulled from the
 Open Meteo API. Creates 3-panel comics showing morning, midday, and afternoon weather conditions with a person viewing
-the sky from behind, appropriate clothing, and location-specific context.
+the sky from behind, appropriate clothing, and location-specific context. Comics are generated during application launch
+and automatically updated at 04:00, 12:00, and 16:00 daily.
 
 This project has been used in context of this [blog post]().
 
