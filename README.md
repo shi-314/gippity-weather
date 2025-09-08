@@ -5,7 +5,10 @@ Open Meteo API. Creates 3-panel comics showing morning, midday, and afternoon we
 the sky from behind, appropriate clothing, and location-specific context. Comics are generated during application launch
 and automatically updated at 04:00, 12:00, and 16:00 daily.
 
-This project has been used in context of this [blog post]().
+This project has been used in context of this
+[blog post](https://blog.shvn.dev/posts/2025-seeed-studio-reterminal-e1002/).
+
+![Weather Comics on ESP32 powered E Ink Display](https://blog.shvn.dev/posts/2025-seeed-studio-reterminal-e1002/cover_hu_56baf1ae1064ed0f.webp)
 
 ## Usage
 
