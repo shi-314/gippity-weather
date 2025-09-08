@@ -56,11 +56,12 @@ func summarizeWeatherData(weather *openmeteo.WeatherResponse) (WeatherSummary, e
 		return nil, fmt.Errorf("no hourly weather data available")
 	}
 
+	night := summarizePeriod(weather, 0, 5, "Night")
 	morning := summarizePeriod(weather, 6, 11, "Morning")
-	midday := summarizePeriod(weather, 12, 17, "Midday")
-	afternoon := summarizePeriod(weather, 18, 23, "Afternoon")
+	afternoon := summarizePeriod(weather, 12, 17, "Afternoon")
+	evening := summarizePeriod(weather, 18, 23, "Evening")
 
-	return WeatherSummary{morning, midday, afternoon}, nil
+	return WeatherSummary{night, morning, afternoon, evening}, nil
 }
 
 func summarizePeriod(weather *openmeteo.WeatherResponse, startHour, endHour int, periodName string) PeriodSummary {
@@ -123,12 +124,13 @@ func average(values []int) float64 {
 	return math.Round((float64(sum)/float64(len(values)))*100) / 100
 }
 
-const weatherPrompt = `Create a comic showing the weather conditions for today based on the following data. The data includes the city location and summarized weather information for three time periods (morning, midday, afternoon) with temperature ranges, wind speeds, cloud coverage, precipitation, and weather codes.
+const weatherPrompt = `Create a comic showing the weather conditions for today based on the following data. The data includes the city location and summarized weather information for four time periods (night, morning, afternoon, evening) with temperature ranges, wind speeds, cloud coverage, precipitation, and weather codes.
 
-The comic should be in landscape mode with three frames showing:
-1. Morning (6 AM - 11 AM) weather conditions
-2. Midday (12 PM - 5 PM) weather conditions  
-3. Afternoon (6 PM - 11 PM) weather conditions
+The comic should be in landscape mode with four frames showing:
+1. Night (12 AM - 5 AM) weather conditions
+2. Morning (6 AM - 11 AM) weather conditions
+3. Afternoon (12 PM - 5 PM) weather conditions  
+4. Evening (6 PM - 11 PM) weather conditions
 
 For each frame, interpret the weather data to show:
 - Temperature range in Celcius through clothing choices and environmental cues
