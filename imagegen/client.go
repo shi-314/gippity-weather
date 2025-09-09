@@ -29,7 +29,6 @@ type PeriodSummary struct {
 	AvgCloudCover    float64 `json:"avg_cloud_cover"`
 	MinPrecipitation float64 `json:"min_precipitation"`
 	MaxPrecipitation float64 `json:"max_precipitation"`
-	WeatherCodes     []int   `json:"weather_codes"`
 }
 
 type WeatherSummary []PeriodSummary
@@ -65,7 +64,6 @@ func summarizeWeatherData(weather *openmeteo.WeatherResponse) (WeatherSummary, e
 func summarizePeriod(weather *openmeteo.WeatherResponse, startHour, endHour int, periodName string) PeriodSummary {
 	var temps, windSpeeds, windGusts, precips []float64
 	var cloudCovers []int
-	var weatherCodes []int
 
 	for i, timeStr := range weather.Hourly.Time {
 		t, err := time.Parse("2006-01-02T15:04", timeStr)
@@ -90,13 +88,8 @@ func summarizePeriod(weather *openmeteo.WeatherResponse, startHour, endHour int,
 			if i < len(weather.Hourly.CloudCover) {
 				cloudCovers = append(cloudCovers, weather.Hourly.CloudCover[i])
 			}
-			if i < len(weather.Hourly.WeatherCode) {
-				weatherCodes = append(weatherCodes, weather.Hourly.WeatherCode[i])
-			}
 		}
 	}
-
-	slices.Sort(weatherCodes)
 
 	return PeriodSummary{
 		Period:           periodName,
@@ -107,7 +100,6 @@ func summarizePeriod(weather *openmeteo.WeatherResponse, startHour, endHour int,
 		AvgCloudCover:    average(cloudCovers),
 		MinPrecipitation: slices.Min(precips),
 		MaxPrecipitation: slices.Max(precips),
-		WeatherCodes:     slices.Compact(weatherCodes),
 	}
 }
 
@@ -133,7 +125,7 @@ For each frame, interpret the weather data to show:
 - Wind speeds in m/s through movement of objects, clothing, and vegetation
 - Cloud coverage through sky appearance and lighting
 - Precipitation through rain, snow, or clear conditions
-- Weather codes to determine overall weather patterns
+- Overall weather conditions
 
 Use the city and country information to provide appropriate geographic and cultural context for the visualization (architecture, landscape, vegetation, clothing styles appropriate for that region).
 
